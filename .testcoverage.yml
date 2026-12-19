@@ -7,9 +7,8 @@
 # of profile files, e.g., 'cover_unit.out,cover_integration.out'.
 profile: build/coverage.txt
 
-# (optional; but recommended to set)
-# When specified reported file paths will not contain local prefix in the output.
-local-prefix: "github.com/slashdevops/machineid"
+# The module path is read from go.mod, so reported file paths are relative to
+# the module root. (go-test-coverage v2.23 removed the `local-prefix` option.)
 
 # Holds coverage thresholds percentages, values should be in range [0-100].
 threshold:
@@ -31,11 +30,7 @@ threshold:
 # First rule from this list that matches file or package is going to apply
 # new threshold to it. If project has multiple rules that match same path,
 # override rules should be listed in order from specific to more general rules.
-override:
-  # Increase coverage threshold to 100% for `foo` package
-  # (default is 80, as configured above in this example).
-  - path: ^pkg/lib/foo$
-    threshold: 100
+override: []
 
 # Holds regexp rules which will exclude matched files or packages
 # from coverage statistics.
