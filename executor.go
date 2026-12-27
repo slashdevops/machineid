@@ -4,8 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
+	"os"
 	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -20,6 +24,10 @@ const waitDelay = time.Second
 // maxStderr caps the stderr excerpt attached to a CommandError.
 const maxStderr = 200
 
+// macOSToolDir is the directory that holds the macOS tools run by the collectors.
+// It is a variable so tests can point it at a directory without them.
+var macOSToolDir = "/usr/sbin"
+
 // defaultCommandExecutor implements CommandExecutor using actual system command execution.
 type defaultCommandExecutor struct {
 	Timeout time.Duration
@@ -30,6 +38,9 @@ type defaultCommandExecutor struct {
 // When the deadline or the parent context ends the command, the returned
 // error wraps [context.DeadlineExceeded] or [context.Canceled] so callers can
 // detect it with [errors.Is].
+//
+// The macOS system tools run from their fixed location (see commandPath);
+// errors still report the name the caller passed.
 func (e *defaultCommandExecutor) Execute(ctx context.Context, name string, args ...string) (string, error) {
 	timeout := e.Timeout
 	if timeout <= 0 {
@@ -39,7 +50,7 @@ func (e *defaultCommandExecutor) Execute(ctx context.Context, name string, args 
 	timeoutCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	cmd := exec.CommandContext(timeoutCtx, name, args...)
+	cmd := exec.CommandContext(timeoutCtx, commandPath(name), args...)
 	cmd.WaitDelay = waitDelay
 
 	output, err := cmd.Output()
@@ -56,6 +67,31 @@ func (e *defaultCommandExecutor) Execute(ctx context.Context, name string, args 
 	}
 
 	return strings.TrimSpace(string(output)), nil
+}
+
+// commandPath returns the file to run for the command name.
+//
+// On macOS the tools used by the collectors resolve to their full path in
+// /usr/sbin. That directory is missing from the PATH of cron jobs, and a PATH
+// lookup would also let another program with the same name change the machine
+// ID. The bare name, and so the PATH lookup, is used only when the tool is not
+// there. Any other command is returned unchanged.
+func commandPath(name string) string {
+	if runtime.GOOS != "darwin" {
+		return name
+	}
+
+	switch name {
+	case "ioreg", "sysctl", "system_profiler":
+		path := filepath.Join(macOSToolDir, name)
+		if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+			return name
+		}
+
+		return path
+	default:
+		return name
+	}
 }
 
 // stderrExcerpt returns the first non-empty line of stderr, truncated to maxStderr bytes.

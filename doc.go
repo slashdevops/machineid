@@ -202,6 +202,10 @@
 //   - Linux: /proc/cpuinfo, /sys/class/dmi/id, /etc/machine-id, lsblk, /sys/block
 //   - Windows: wmic when present, PowerShell Get-CimInstance otherwise
 //
+// The macOS tools run by their full path in /usr/sbin, so the ID does not
+// depend on PATH and can be generated from a cron job. A custom
+// [CommandExecutor] still receives the bare command names.
+//
 // On Windows 11 24H2 and Windows Server 2025, where wmic has been removed,
 // the library detects its absence and uses PowerShell directly. PowerShell
 // is always started with -NoProfile -NonInteractive so user profiles cannot
