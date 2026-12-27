@@ -463,7 +463,7 @@ if compErr, ok := errors.AsType[*machineid.ComponentError](diag.Errors["cpu"]); 
 
 Every source has a fallback. Some platform specifics worth knowing:
 
-- **macOS**: `system_profiler SPHardwareDataType` is the slowest query and is shared by the UUID, serial and CPU collectors, so it runs once per ID.
+- **macOS**: `system_profiler SPHardwareDataType` is the slowest query and is shared by the UUID, serial and CPU collectors, so it runs once per ID. The three tools run by their full path in `/usr/sbin`, so the ID is the same in a cron job, whose `PATH` lacks that directory. A custom `CommandExecutor` still receives the bare names.
 - **Windows**: `wmic` was removed from Windows 11 24H2 and Windows Server 2025. The library checks for it once and goes straight to `Get-CimInstance` when it is absent. PowerShell always runs with `-NoProfile -NonInteractive`, so user profiles cannot alter the output.
 - **Linux**: no processes are spawned except `lsblk` for disk serials; everything else is read from `/proc` and `/sys`.
 
@@ -557,6 +557,8 @@ Runnable examples are listed with `go doc -ex github.com/slashdevops/machineid`.
 ## 🛠️ Troubleshooting
 
 **`ErrNoIdentifiers` on a VM or in a container.** The hypervisor or runtime is hiding the hardware. Run `machineid -all -diagnostics -debug` to see which sources fail, then use `VMFriendly()` or a subset that works in that environment.
+
+**The ID from a macOS cron job is missing or different.** Releases up to v0.2.1 looked up the macOS tools in `PATH`, and cron's default `PATH` lacks `/usr/sbin`. The ID failed with `ErrNoIdentifiers`, or, when MAC addresses were included (`-mac`, `-all`), was built from the MAC addresses alone. Later releases generate the same ID as in a terminal, so replace an ID that was stored from such a job.
 
 **The ID changed after upgrading from v0.1.x.** See [ID compatibility](#what-changes-an-id). Three inputs were made stable on purpose; the old IDs for affected machines cannot be reproduced by the new version.
 

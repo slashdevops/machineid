@@ -77,6 +77,9 @@ type DiagnosticInfo struct {
 // dependency injection and testing. Implementations must be safe for concurrent
 // use, since hardware identifiers are collected in parallel goroutines on
 // every platform.
+//
+// Execute receives the bare command name, such as "sysctl", on every platform.
+// The default executor runs the macOS tools from /usr/sbin whatever PATH says.
 type CommandExecutor interface {
 	Execute(ctx context.Context, name string, args ...string) (string, error)
 }
